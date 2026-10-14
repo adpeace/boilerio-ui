@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 
 import { Container, BottomNavigation, BottomNavigationAction } from '@material-ui/core';
 import { makeStyles } from '@material-ui/core/styles';
@@ -6,48 +6,11 @@ import { makeStyles } from '@material-ui/core/styles';
 import ScheduleIcon from '@material-ui/icons/Schedule';
 import HomeIcon from '@material-ui/icons/Home';
 
-import axios from 'axios';
+import { getSummary } from './api/boilerio';
 
 import ZoneCard from './ZoneCard';
 import Schedule from './Schedule';
 import SensorsCard from './Sensors';
-
-const axios_inst = axios.create({
-        headers: {"X-Requested-With": "axios"}
-    });
-
-async function newScheduleEntry(dow, time, temp, zone) {
-    try {
-        const formData = new FormData();
-        formData.set('day', dow);
-        formData.set('time', time);
-        formData.set('temp', temp);
-        formData.set('zone', zone);
-
-        await axios_inst.post(
-            'api/schedule/new_entry', formData
-            );
-        return true;
-    } catch (error) {
-        return false;
-    }
-};
-
-async function deleteScheduleEntry(dow, time, zone) {
-    try {
-        const formData = new FormData();
-        formData.set('day', dow);
-        formData.set('time', time);
-        formData.set('zone', zone)
-
-        await axios_inst.post(
-            'api/schedule/delete_entry', formData
-            );
-        return true;
-    } catch (error) {
-        return false;
-    }
-};
 
 export function Overview(props) {
     const classes = makeStyles(theme => ({
@@ -70,28 +33,26 @@ export function Overview(props) {
     const changeTab = (ev, newTab) => { setActiveTab(newTab) };
 
     const [zones, setZones] = useState([]);
-    const [schedules, setSchedules] = useState([]);
+    const [summaryVersion, setSummaryVersion] = useState(0);
+    const refreshSummary = useCallback(() => {
+        setSummaryVersion(version => version + 1);
+    }, []);
     const [isError, setIsError] = useState(false);
 
     useEffect(() => {
-        const fetchData = async () => {
+        const controller = new AbortController();
+        setIsError(false);
+        async function fetchData() {
             try {
-                const result = await axios_inst.get('api/summary');
-                setZones(result.data.zones);
-
-                /* skanky for now */
-                setSchedules(await Promise.all(result.data.zones.map(async zone => {
-                    const schedres = await axios_inst.get('api/zones/' + zone.zone_id + '/schedule');
-                    return {zone_id: zone.zone_id, name: zone.name, schedule: schedres.data};
-                })));
+                const summary = await getSummary(controller.signal);
+                if (!controller.signal.aborted) setZones(summary.zones);
             } catch (error) {
-                console.debug(error);
-                setIsError(true);
+                if (!controller.signal.aborted) setIsError(true);
             }
-        };
-
+        }
         fetchData();
-    }, [props.refresh]);
+        return () => controller.abort();
+    }, [props.refresh, summaryVersion]);
 
     const zonecards = zones.map((z) =>
         <ZoneCard
@@ -106,16 +67,13 @@ export function Overview(props) {
             targetOverride={z.target_override}
             reload={props.reload} />
     );
-    const scheduleCards = schedules.map((z) =>
+    const scheduleCards = zones.map((z) =>
         <Schedule
             key={"schedule_" + z.zone_id}
-            authRequired={props.authRequired}
             zoneId={z.zone_id}
             name={z.name}
-            schedule={z.schedule}
-            deleteEntry={deleteScheduleEntry}
-            newEntry={newScheduleEntry}
-            reload={props.reload}
+            onChanged={refreshSummary}
+            refreshVersion={props.refresh}
         />
     );
 

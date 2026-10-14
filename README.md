@@ -1,3 +1,25 @@
+## Local development and deployment
+
+The production build uses relative asset paths (`homepage: "."`) and relative `api/` requests. Serve the contents of `build/` at your chosen directory, with its `api/` routes forwarded to the backend. The server should redirect the app directory URL to its trailing-slash form so relative URLs resolve correctly.
+
+For `npm start`, set `BOILERIO_DEV_API_URL` in `.env.development.local` to the full backend API base URL. This local file is already ignored by Git. `src/setupProxy.js` reads the variable in the development server; it is not bundled or needed in production. Keep this variable unprefixed by `REACT_APP_` so it is not injected into browser code. Restart `npm start` after changing it.
+
+Schedule cards show progress in a reserved header slot, without inserting status text above the table. Background refresh spinners appear after 200ms, so quick focus refreshes stay visually quiet. Initial loading and saving indicators appear immediately.
+
+## Schedule data and checks
+
+The app remains on React 17. Schedule editing is incrementally typed with TypeScript; the existing JavaScript components remain supported.
+
+- `src/api/client.ts` configures the deployment-relative API and normalizes request errors. Schedule and summary requests use this client.
+- `src/api/boilerio.ts` owns schedule/summary endpoints and form payloads; failed writes reject with an `ApiError`.
+- `src/hooks/useZoneSchedule.ts` manages per-zone request state, cancellation, explicit refreshes, and mutations. Its `onChanged` callback runs after a successful write and schedule refresh attempt; changing that callback does not refetch data.
+- `src/Schedule.tsx` owns the selected weekday and draft inputs. Mutation results distinguish successful writes from failures, so a failed refresh after saving does not invite a duplicate save.
+- `Overview` loads schedules when their tab mounts. The hook's state is local; returning to the tab fetches again. Schedule saves refresh the summary separately from toolbar/focus refreshes.
+
+Run `npm run typecheck`, `CI=true npm test -- --watchAll=false --runInBand`, and `CI=true npm run build` for validation. Tests use controlled API responses and never require a live heating backend. They cover the API payload contract, save/delete failures and timing, stale responses, zone changes, refreshes, and keyboard focus.
+
+---
+
 This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
 
 ## Available Scripts

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 
 import { Routes, Route, HashRouter }
     from 'react-router-dom';
@@ -31,8 +31,12 @@ function App() {
     }))();
 
     const [refresh, setRefresh] = useState(0);
-    const reload = () => {setRefresh(!refresh)};
-    const onFocus = () => setRefresh(1);
+    const reload = useCallback(() => setRefresh(version => version + 1), []);
+
+    useEffect(() => {
+        window.addEventListener('focus', reload);
+        return () => window.removeEventListener('focus', reload);
+    }, [reload]);
 
     /* Authentication-related state: */
     const [authRequired, setAuthRequired] = useState(false);
@@ -73,12 +77,6 @@ function App() {
         };
 
         fetchData();
-
-        window.addEventListener("focus", onFocus);
-        // Specify how to clean up after this effect:
-        return () => {
-            window.removeEventListener("focus", onFocus);
-        };
     }, [authRequired]);
 
     return (
@@ -90,7 +88,7 @@ function App() {
                     <Typography color="inherit" variant="h6" className={classes.title}>
                         Heating
                     </Typography>
-                    <IconButton color="inherit" onClick={ () => setRefresh(!refresh) }>
+                    <IconButton color="inherit" onClick={reload} aria-label="Refresh heating data">
                         <RefreshIcon />
                     </IconButton>
                     <ProfileButton
