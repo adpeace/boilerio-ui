@@ -1,13 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Divider from '@material-ui/core/Divider';
 import Typography from '@material-ui/core/Typography';
 import { makeStyles } from '@material-ui/core/styles';
 import { Card, CardHeader, CardContent, Tooltip, Collapse,
-         CardActions, TextField, Button,
-         Grid } from '@material-ui/core';
+         CardActions, TextField, Button } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
 
 import axios from 'axios';
+import { formatOverrideEnd } from './overrideTime';
 
 import './App.css';
 const axios_inst = axios.create({
@@ -61,54 +61,134 @@ function TemperatureDisplay(props) {
     );
 }
 
-function ConfigureOverride(props) {
-    const [hours, setHours] = useState("");
-    const [temp, setTemp] = useState("");
+const useOverrideStyles = makeStyles(theme => ({
+    fields: {
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0, 1fr)',
+        gap: theme.spacing(1),
+        marginTop: theme.spacing(1),
+        [theme.breakpoints.up('sm')]: {
+            gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.5fr)',
+        },
+    },
+    duration: {
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0, 1fr) minmax(6rem, 1fr)',
+        gap: theme.spacing(1),
+        minWidth: 0,
+    },
+    field: {minWidth: 0},
+    actions: {
+        display: 'flex',
+        justifyContent: 'flex-end',
+        marginTop: theme.spacing(2),
+    },
+    setButton: {minHeight: 44, minWidth: 72},
+    error: {marginTop: theme.spacing(1)},
+}));
 
-    const setOverrideClick = (ev) => {
-        props.submitOverride(temp, hours);
-    };
+function ConfigureOverride({zoneId, submitOverride}) {
+    const classes = useOverrideStyles();
+    const [duration, setDuration] = useState('');
+    const [unit, setUnit] = useState('hours');
+    const [temp, setTemp] = useState('');
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState('');
 
-    const handleTempChange = (ev) => {
-        ev.persist();
-        setTemp(ev.target.value);
-    };
-    const handleDurationChange = (ev) => {
-        ev.persist();
-        setHours(ev.target.value);
+    const submit = async (event) => {
+        event.preventDefault();
+        if (saving) return;
+        setError('');
+        if (temp.trim() === '' || !Number.isFinite(Number(temp))) {
+            setError('Enter a valid target temperature.');
+            return;
+        }
+        if (!Number.isSafeInteger(Number(duration)) || Number(duration) <= 0) {
+            setError('Enter a positive whole number of hours or days.');
+            return;
+        }
+        setSaving(true);
+        try {
+            await submitOverride(temp, String(Number(duration)), unit);
+        } catch (error) {
+            setError("Couldn't set override. Please try again.");
+        } finally {
+            setSaving(false);
+        }
     };
 
     return (
         <CardContent>
             <Typography>Configure override</Typography>
-            <form>
-                <Grid container justify="flex-start" alignItems="center" spacing={1}>
-                    <Grid item xs><TextField
-                        required name="temperature"
+            <form onSubmit={submit} noValidate>
+                <div className={classes.fields}>
+                    <TextField
+                        id={`override-temperature-${zoneId}`}
+                        className={classes.field}
+                        required fullWidth name="temperature"
                         type="number"
-                        margin="dense"
-                        variant="filled" onChange={handleTempChange}
+                        inputProps={{step: 'any'}}
+                        value={temp} disabled={saving}
+                        variant="filled" onChange={event => setTemp(event.target.value)}
                         label="Target (&deg;C)"
-                        /></Grid>
-                    <Grid item xs> <TextField
-                        required
-                        type="number"
-                        margin="dense"
-                        variant="filled" onChange={handleDurationChange}
-                        label="For (hrs)"
                     />
-                    </Grid>
-                    <Grid item>
-                        <Button
-                            onClick={setOverrideClick} 
-                            color="primary" size="medium" variant="contained">
-                            Set
-                        </Button>
-                    </Grid>
-                </Grid>
+                    <div className={classes.duration}>
+                        <TextField
+                            id={`override-duration-${zoneId}`}
+                            className={classes.field}
+                            required fullWidth name="duration"
+                            type="number" inputProps={{min: 1, step: 1}}
+                            value={duration} disabled={saving}
+                            variant="filled" onChange={event => setDuration(event.target.value)}
+                            label="For"
+                        />
+                        <TextField
+                            id={`override-unit-${zoneId}`}
+                            className={classes.field}
+                            select fullWidth name="unit" label="Unit"
+                            variant="filled" value={unit} disabled={saving}
+                            SelectProps={{native: true}}
+                            onChange={event => setUnit(event.target.value)}
+                        >
+                            <option value="hours">Hours</option>
+                            <option value="days">Days</option>
+                        </TextField>
+                    </div>
+                </div>
+                {error && <Alert className={classes.error} severity="error">{error}</Alert>}
+                <div className={classes.actions}>
+                    <Button type="submit" disabled={saving} className={classes.setButton}
+                        color="primary" size="medium" variant="contained">
+                        {saving ? 'Saving…' : 'Set'}
+                    </Button>
+                </div>
             </form>
         </CardContent>
     );
+}
+
+function OverrideEndTime({until}) {
+    const [now, setNow] = useState(() => new Date());
+    useEffect(() => {
+        let timer;
+        const update = () => {
+            const current = new Date();
+            setNow(current);
+            const midnight = new Date(current.getFullYear(), current.getMonth(), current.getDate() + 1);
+            clearTimeout(timer);
+            timer = setTimeout(update, midnight.getTime() - current.getTime() + 10);
+        };
+        update();
+        // Recheck after sleep or a background tab, where timers may be delayed.
+        window.addEventListener('focus', update);
+        document.addEventListener('visibilitychange', update);
+        return () => {
+            clearTimeout(timer);
+            window.removeEventListener('focus', update);
+            document.removeEventListener('visibilitychange', update);
+        };
+    }, []);
+    return <time dateTime={until}>{formatOverrideEnd(until, now)}</time>;
 }
 
 /**
@@ -119,7 +199,7 @@ function ConfigureOverride(props) {
  * - name (string): Name of the zone
  * - timeToTarget (int, optional): Time until target is reach (in seconds)
  * - temp (float): Current temperature
- * - targetOverride (bool): Override in place?
+ * - targetOverride (object, optional): Active override's temperature and end timestamp
  * - reload: () => (): called when server data changes
  */
 export default function ZoneCard(props) {
@@ -157,20 +237,15 @@ export default function ZoneCard(props) {
         }
     };
 
-    const submitOverride = async (temp, hours) => {
+    const submitOverride = async (temp, duration, unit) => {
         const formData = new FormData();
         formData.set('temp', temp);
-        formData.set('hours', hours);
-        try {
-            await axios_inst.post(
-                'api/zones/' + props.zoneId + '/override',
-                formData);
-            props.reload();
-
-            // close the override panel:
-            setExpanded(false);
-        } catch (error) {
-        }
+        formData.set(unit, duration);
+        await axios_inst.post(
+            'api/zones/' + props.zoneId + '/override',
+            formData);
+        props.reload();
+        setExpanded(false);
     };
 
     const reachin_text = props.timeToTarget ? "in " + Math.round(props.timeToTarget / 60) + " mins" : "target";
@@ -202,13 +277,12 @@ export default function ZoneCard(props) {
                 </CardContent>
                 <Divider variant="fullWidth" />
 
-                <Collapse in={props.targetOverride}>
+                <Collapse in={Boolean(props.targetOverride)}>
                     <CardContent>
                         { props.targetOverride ? (
                             <Typography>
-                                Override: {props.targetOverride.temp}&deg;C
-                                until {(new Date(props.targetOverride.until)).toLocaleTimeString([],
-                                            {hour: '2-digit', minute:'2-digit'})}
+                                Override: {props.targetOverride.temp}&deg;C{' until '}
+                                <OverrideEndTime until={props.targetOverride.until}/>
                             </Typography>
                           ) : (
                             <Typography>No override set</Typography>
@@ -219,6 +293,7 @@ export default function ZoneCard(props) {
 
                 <Collapse in={expanded}>
                     <ConfigureOverride
+                        zoneId={props.zoneId}
                         submitOverride={submitOverride}/>
                     <Divider variant="fullWidth" />
                 </Collapse>
