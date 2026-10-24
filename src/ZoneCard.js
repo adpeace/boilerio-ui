@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import Divider from '@material-ui/core/Divider';
 import Typography from '@material-ui/core/Typography';
-import { makeStyles } from '@material-ui/core/styles';
+import { makeStyles, useTheme } from '@material-ui/core/styles';
 import { Card, CardHeader, CardContent, Tooltip, Collapse,
          CardActions, TextField, Button } from '@material-ui/core';
 import { Alert } from '@material-ui/lab';
@@ -14,8 +14,14 @@ const axios_inst = axios.create({
         headers: {"X-Requested-With": "axios"}
     });
 
+const useBoilerStyles = makeStyles(theme => ({
+    mutedFlame: {filter: theme.palette.type === 'dark' ? 'brightness(1.35)' : 'none'},
+}));
+
 function BoilerDisplay(props) {
-    const image = props.mode === "On" ? "blackflame.png" :
+    const theme = useTheme();
+    const classes = useBoilerStyles();
+    const image = props.mode === "On" ? (theme.palette.type === 'dark' ? 'colourflame.svg' : 'blackflame.png') :
                   props.mode === "PWM" ? "greyflame.png" :
                   "noflame.png";
     const alt = props.mode === "On" ? "Heating on" :
@@ -24,20 +30,23 @@ function BoilerDisplay(props) {
     return (
         <div className={props.className}>
             <Tooltip title={alt}>
-                <img src={image} alt={alt} height="60"/>
+                <img src={image} alt={alt} height="60"
+                    className={props.mode === 'On' ? undefined : classes.mutedFlame}/>
             </Tooltip>
         </div>
     );
 }
 
+const useTemperatureStyles = makeStyles(theme => ({
+    temperatureDisplay: {
+        display: 'inline-block',
+        width: 160,
+        color: props => props.displaytype === 'target' ? theme.palette.text.secondary : theme.palette.text.primary,
+    },
+}));
+
 function TemperatureDisplay(props) {
-    const classes = makeStyles({
-        temperatureDisplay: {
-            display: "inline-block",
-            width: 160,
-            color: props.displaytype === "target" ? "gray" : "black",
-        },
-    })();
+    const classes = useTemperatureStyles(props);
 
     if (props.temp === null)
         return (<div className={classes.temperatureDisplay}>

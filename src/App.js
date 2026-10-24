@@ -6,7 +6,6 @@ import { Routes, Route, HashRouter }
 import AppBar from '@material-ui/core/AppBar';
 import Toolbar from '@material-ui/core/Toolbar'
 import Typography from '@material-ui/core/Typography';
-import CssBaseline from '@material-ui/core/CssBaseline';
 import IconButton from '@material-ui/core/IconButton';
 import { makeStyles } from '@material-ui/core/styles';
 import RefreshIcon from '@material-ui/icons/Refresh';
@@ -17,13 +16,14 @@ import { Overview } from './Overview';
 import { Login } from './Login';
 import { ProfileButton } from './ProfileButton';
 import { RequireAuth } from './RequireAuth';
+import AppTheme from './AppTheme';
 import './App.css';
 
 const axios_inst = axios.create({
         headers: {"X-Requested-With": "axios"}
     });
 
-function App() {
+function AppContent() {
     const classes = makeStyles(theme => ({
         title: {
             flexGrow: 1,
@@ -81,8 +81,6 @@ function App() {
 
     return (
         <>
-            <CssBaseline />
-
             <AppBar position="static" color="primary">
                 <Toolbar>
                     <Typography color="inherit" variant="h6" className={classes.title}>
@@ -117,4 +115,6 @@ function App() {
     );
 }
 
-export default App;
+export default function App() {
+    return <AppTheme><AppContent /></AppTheme>;
+}
