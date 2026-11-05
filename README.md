@@ -6,6 +6,9 @@ For `npm start`, set `BOILERIO_DEV_API_URL` in `.env.development.local` to the f
 
 Schedule cards show progress in a reserved header slot, without inserting status text above the table. Background refresh spinners appear after 200ms, so quick focus refreshes stay visually quiet. Initial loading and saving indicators appear immediately.
 
+Temperature and humidity readings older than 30 minutes show a warning triangle.
+Warnings update every minute and when returning to the app.
+
 ## Heating timezone
 
 The UI obtains the IANA heating timezone from the authenticated `api/system`
