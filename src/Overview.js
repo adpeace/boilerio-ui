@@ -6,7 +6,10 @@ import { makeStyles } from '@material-ui/core/styles';
 import ScheduleIcon from '@material-ui/icons/Schedule';
 import HomeIcon from '@material-ui/icons/Home';
 
-import { getSummary } from './api/boilerio';
+import { getSummary, getSystemConfig } from './api/boilerio';
+
+import { Alert } from '@material-ui/lab';
+import { CircularProgress } from '@material-ui/core';
 
 import ZoneCard from './ZoneCard';
 import Schedule from './Schedule';
@@ -31,6 +34,19 @@ export function Overview(props) {
 
     const [activeTab, setActiveTab] = useState(0);
     const changeTab = (ev, newTab) => { setActiveTab(newTab) };
+
+    const [timezone, setTimezone] = useState(null);
+    const [systemError, setSystemError] = useState(false);
+    useEffect(() => {
+        const controller = new AbortController();
+        setSystemError(false);
+        getSystemConfig(controller.signal).then(config => {
+            if (!controller.signal.aborted) setTimezone(config.timezone);
+        }).catch(() => {
+            if (!controller.signal.aborted) setSystemError(true);
+        });
+        return () => controller.abort();
+    }, [props.refresh]);
 
     const [zones, setZones] = useState([]);
     const [summaryVersion, setSummaryVersion] = useState(0);
@@ -65,6 +81,7 @@ export function Overview(props) {
             timeToTarget={z.reported_state.time_to_target}
             boilerState={z.reported_state.state}
             targetOverride={z.target_override}
+            timezone={timezone}
             reload={props.reload} />
     );
     const scheduleCards = zones.map((z) =>
@@ -72,9 +89,18 @@ export function Overview(props) {
             key={"schedule_" + z.zone_id}
             zoneId={z.zone_id}
             name={z.name}
+            timezone={timezone}
             onChanged={refreshSummary}
             refreshVersion={props.refresh}
         />
+    );
+
+    if (!timezone || systemError) return (
+        <Container maxWidth="sm">
+            {systemError
+                ? <Alert severity="error">Couldn't load the heating timezone. Refresh to try again.</Alert>
+                : <CircularProgress aria-label="Loading heating timezone" />}
+        </Container>
     );
 
     return (

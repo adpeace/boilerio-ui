@@ -23,3 +23,7 @@ export interface ZoneSummary {
 export interface Summary {
     zones: ZoneSummary[];
 }
+
+export interface SystemConfig {
+    timezone: string;
+}

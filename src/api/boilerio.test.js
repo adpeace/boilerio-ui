@@ -1,5 +1,5 @@
 import { apiClient, ApiError } from './client';
-import { getSummary, getZoneSchedule, addScheduleEntry, deleteScheduleEntry } from './boilerio';
+import { getSummary, getZoneSchedule, addScheduleEntry, deleteScheduleEntry, getSystemConfig } from './boilerio';
 
 let originalAdapter;
 let adapter;
@@ -45,4 +45,15 @@ it('rejects failed writes with a typed error and HTTP status', async () => {
     const result = addScheduleEntry(7, {day: 0, time: '06:30', temp: 40});
     await expect(result).rejects.toBeInstanceOf(ApiError);
     await expect(result).rejects.toMatchObject({status: 400, message: 'Check the schedule time and temperature.'});
+});
+
+it('loads only a valid explicit system timezone', async () => {
+    adapter.mockImplementation(config => Promise.resolve({config, data: {timezone: 'Europe/London'}, status: 200}));
+    await expect(getSystemConfig()).resolves.toEqual({timezone: 'Europe/London'});
+    expect(adapter.mock.calls[0][0].url).toBe('system');
+});
+
+it.each([{}, {timezone: ''}, {timezone: 'Invalid/Zone'}])('rejects unusable system configuration %j', async data => {
+    adapter.mockImplementation(config => Promise.resolve({config, data, status: 200}));
+    await expect(getSystemConfig()).rejects.toThrow();
 });

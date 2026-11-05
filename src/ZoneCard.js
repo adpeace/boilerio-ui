@@ -176,16 +176,16 @@ function ConfigureOverride({zoneId, submitOverride}) {
     );
 }
 
-function OverrideEndTime({until}) {
+function OverrideEndTime({until, timezone}) {
     const [now, setNow] = useState(() => new Date());
     useEffect(() => {
         let timer;
         const update = () => {
             const current = new Date();
             setNow(current);
-            const midnight = new Date(current.getFullYear(), current.getMonth(), current.getDate() + 1);
             clearTimeout(timer);
-            timer = setTimeout(update, midnight.getTime() - current.getTime() + 10);
+            // Recheck at each minute boundary, independent of browser-local midnight.
+            timer = setTimeout(update, 60000 - current.getTime() % 60000 + 10);
         };
         update();
         // Recheck after sleep or a background tab, where timers may be delayed.
@@ -197,7 +197,7 @@ function OverrideEndTime({until}) {
             document.removeEventListener('visibilitychange', update);
         };
     }, []);
-    return <time dateTime={until}>{formatOverrideEnd(until, now)}</time>;
+    return <time dateTime={until}>{formatOverrideEnd(until, timezone, now)}</time>;
 }
 
 /**
@@ -291,7 +291,7 @@ export default function ZoneCard(props) {
                         { props.targetOverride ? (
                             <Typography>
                                 Override: {props.targetOverride.temp}&deg;C{' until '}
-                                <OverrideEndTime until={props.targetOverride.until}/>
+                                <OverrideEndTime timezone={props.timezone} until={props.targetOverride.until}/>
                             </Typography>
                           ) : (
                             <Typography>No override set</Typography>

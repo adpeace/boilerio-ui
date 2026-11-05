@@ -1,17 +1,26 @@
-// The API supplies local timestamps without an offset. Keep the same local-time
-// interpretation for both the day comparison and the displayed date and time.
-export function formatOverrideEnd(until, now = new Date(), locales = []) {
+// All instants carry offsets; calendar dates always belong to the heating system.
+function calendarDate(instant, timeZone) {
+    const parts = new Intl.DateTimeFormat('en', {
+        timeZone, calendar: 'gregory', numberingSystem: 'latn',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(instant);
+    return Object.fromEntries(parts.map(({type, value}) => [type, value]));
+}
+
+export function formatOverrideEnd(until, timeZone, now = new Date(), locales = []) {
+    if (!timeZone) throw new Error('Heating timezone is required');
     const end = new Date(until);
     if (Number.isNaN(end.getTime())) return 'unknown time';
 
-    const time = end.toLocaleTimeString(locales, {hour: '2-digit', minute: '2-digit'});
-    const sameYear = end.getFullYear() === now.getFullYear();
-    const sameDay = sameYear && end.getMonth() === now.getMonth()
-        && end.getDate() === now.getDate();
-    if (sameDay) return time;
+    const options = {timeZone, hour: '2-digit', minute: '2-digit'};
+    const time = end.toLocaleTimeString(locales, options);
+    const endDate = calendarDate(end, timeZone);
+    const today = calendarDate(now, timeZone);
+    const sameYear = endDate.year === today.year;
+    if (sameYear && endDate.month === today.month && endDate.day === today.day) return time;
 
     const date = end.toLocaleDateString(locales, {
-        weekday: 'short', day: 'numeric', month: 'short',
+        timeZone, weekday: 'short', day: 'numeric', month: 'short',
         ...(sameYear ? {} : {year: 'numeric'}),
     });
     return `${date}, ${time}`;

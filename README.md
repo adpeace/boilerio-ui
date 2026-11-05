@@ -6,6 +6,16 @@ For `npm start`, set `BOILERIO_DEV_API_URL` in `.env.development.local` to the f
 
 Schedule cards show progress in a reserved header slot, without inserting status text above the table. Background refresh spinners appear after 200ms, so quick focus refreshes stay visually quiet. Initial loading and saving indicators appear immediately.
 
+## Heating timezone
+
+The UI obtains the IANA heating timezone from the authenticated `api/system`
+endpoint before displaying controls. Missing or invalid configuration blocks
+controls with an error; refreshing retries. Override timestamps must include
+seconds and an explicit UTC offset; they are displayed and compared by calendar
+date in the heating timezone. Schedule values are plain weekday/`HH:mm` pairs in
+that same zone, including when editing from another country. Override days mean
+24 elapsed hours.
+
 ## Schedule data and checks
 
 The app remains on React 17. Schedule editing is incrementally typed with TypeScript; the existing JavaScript components remain supported.

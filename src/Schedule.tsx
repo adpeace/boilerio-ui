@@ -3,9 +3,6 @@ import { Card, CardHeader, CardContent, Table, TableRow, TableHead, TableBody,
     TableCell, Tab, Tabs, TextField, IconButton, Button, CircularProgress } from '@material-ui/core';
 import { makeStyles, withStyles } from '@material-ui/core/styles';
 import { Alert } from '@material-ui/lab';
-import { format, isValid } from 'date-fns';
-import DateFnsUtils from '@date-io/date-fns';
-import { MuiPickersUtilsProvider, KeyboardTimePicker } from '@material-ui/pickers';
 import DeleteIcon from '@material-ui/icons/Delete';
 import AddIcon from '@material-ui/icons/Add';
 import { useZoneSchedule } from './hooks/useZoneSchedule';
@@ -36,14 +33,16 @@ const weekdays: { label: string; value: Weekday }[] = [
 interface Props {
     zoneId: number;
     name: string;
+    timezone: string;
     onChanged?: () => void;
     refreshVersion?: number;
 }
 
-export default function HeatingSchedule({ zoneId, name, onChanged, refreshVersion }: Props) {
+export default function HeatingSchedule({ zoneId, name, timezone, onChanged, refreshVersion }: Props) {
     const classes = useStyles();
+    const browserTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const [day, setDay] = useState<Weekday>(0);
-    const [newTime, setNewTime] = useState<Date | null>(new Date());
+    const [newTime, setNewTime] = useState('');
     const [newTemp, setNewTemp] = useState('');
     const [fieldError, setFieldError] = useState<string | null>(null);
     const { entries, isLoading, isRefreshing, isSaving, loadError, saveError,
@@ -52,7 +51,7 @@ export default function HeatingSchedule({ zoneId, name, onChanged, refreshVersio
     async function handleSubmit(event: React.FormEvent) {
         event.preventDefault();
         setFieldError(null);
-        if (!newTime || !isValid(newTime)) {
+        if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(newTime)) {
             setFieldError('Enter a valid time.');
             return;
         }
@@ -61,17 +60,18 @@ export default function HeatingSchedule({ zoneId, name, onChanged, refreshVersio
             setFieldError('Enter a temperature from 0°C up to, but below, 35°C.');
             return;
         }
-        const result = await addEntry({ day, time: format(newTime, 'HH:mm'), temp });
+        const result = await addEntry({ day, time: newTime, temp });
         if (result.status === 'saved') {
             setNewTemp('');
-            setNewTime(null);
+            setNewTime('');
         }
     }
 
     return (
-        <MuiPickersUtilsProvider utils={DateFnsUtils}>
+        <>
             <Card className={classes.card} aria-busy={isLoading || isRefreshing || isSaving}>
                 <CardHeader className={classes.cardHeader} title={name}
+                    subheader={timezone === browserTimezone ? undefined : `Times in ${timezone}`}
                     classes={{ action: classes.headerAction }}
                     action={<span className={classes.progressSlot}>
                         {(isLoading || isRefreshing || isSaving) &&
@@ -119,9 +119,10 @@ export default function HeatingSchedule({ zoneId, name, onChanged, refreshVersio
                                 ))}
                                 <TableRow>
                                     <TableCell>
-                                        <KeyboardTimePicker id={`schedule-time-${zoneId}`} label="Time"
-                                            value={newTime} onChange={setNewTime} disabled={isSaving}
-                                            KeyboardButtonProps={{ 'aria-label': 'Choose time' }} />
+                                        <TextField id={`schedule-time-${zoneId}`} label="Time" type="time"
+                                            value={newTime} disabled={isSaving}
+                                            onChange={event => setNewTime(event.target.value)}
+                                            inputProps={{step: 60}} InputLabelProps={{shrink: true}} />
                                     </TableCell>
                                     <TableCell>
                                         <TextField id={`schedule-temperature-${zoneId}`} label="Temperature (°C)"
@@ -142,6 +143,6 @@ export default function HeatingSchedule({ zoneId, name, onChanged, refreshVersio
                     </form>
                 </CardContent>
             </Card>
-        </MuiPickersUtilsProvider>
+        </>
     );
 }

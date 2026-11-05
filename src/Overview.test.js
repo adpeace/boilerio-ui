@@ -1,8 +1,8 @@
 import React from 'react';
 import { Simulate } from 'react-dom/test-utils';
 import { Overview } from './Overview';
-import { getSummary, getZoneSchedule, addScheduleEntry } from './api/boilerio';
-import { createTestView, settle } from './testUtils';
+import { getSummary, getZoneSchedule, addScheduleEntry, getSystemConfig } from './api/boilerio';
+import { createTestView, settle, deferred } from './testUtils';
 
 jest.mock('./api/boilerio');
 jest.mock('./ZoneCard', () => () => null);
@@ -15,6 +15,7 @@ let view;
 beforeEach(() => {
     jest.resetAllMocks();
     view = createTestView();
+    getSystemConfig.mockResolvedValue({timezone: 'Europe/London'});
     getSummary.mockResolvedValue({zones: [zone]});
     getZoneSchedule.mockResolvedValue([]);
     addScheduleEntry.mockResolvedValue(undefined);
@@ -35,6 +36,7 @@ it('loads schedules on demand and refreshes the dashboard once after saving', as
 
     // Saving a schedule entry should call the API and refresh the dashboard once.
     await settle(() => {
+        Simulate.change(view.container.querySelector('#schedule-time-1'), {target: {value: '06:30'}});
         Simulate.change(view.container.querySelector('#schedule-temperature-1'), {target: {value: '21'}});
     });
     await settle(() => Simulate.submit(view.container.querySelector('form')));
@@ -46,4 +48,17 @@ it('loads schedules on demand and refreshes the dashboard once after saving', as
     await view.render(<Overview refresh={1} reload={() => {}} />);
     expect(getSummary).toHaveBeenCalledTimes(3);
     expect(getZoneSchedule).toHaveBeenCalledTimes(3);
+});
+
+it('waits for the system timezone and blocks controls if configuration fails', async () => {
+    const config = deferred();
+    getSystemConfig.mockReturnValueOnce(config.promise);
+    await view.render(<Overview refresh={0} reload={() => {}} />);
+    expect(view.container.querySelector('[aria-label="Loading heating timezone"]')).not.toBeNull();
+    expect(view.container.textContent).not.toContain('Schedule');
+    await settle(() => config.reject(new Error('Offline')));
+    expect(view.container.textContent).toContain("Couldn't load the heating timezone");
+    expect(view.container.textContent).not.toContain('Schedule');
+    await view.render(<Overview refresh={1} reload={() => {}} />);
+    expect(view.container.textContent).toContain('Schedule');
 });

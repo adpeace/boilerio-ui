@@ -12,7 +12,7 @@ const input = selector => view.container.querySelector(selector);
 const submit = () => settle(() => Simulate.submit(input('form')));
 const fill = async () => {
     await settle(() => {
-        Simulate.change(input('#schedule-time-1'), {target: {value: '06:30 AM'}});
+        Simulate.change(input('#schedule-time-1'), {target: {value: '06:30'}});
         Simulate.change(input('#schedule-temperature-1'), {target: {value: '21.5'}});
     });
 };
@@ -27,7 +27,7 @@ beforeEach(() => {
 afterEach(() => view.unmount());
 
 it('disables actions while saving, then displays the confirmed entry and clears the draft', async () => {
-    await view.render(<Schedule zoneId={1} name="Living room" onChanged={onChanged} />);
+    await view.render(<Schedule timezone="Europe/London" zoneId={1} name="Living room" onChanged={onChanged} />);
     await fill();
     const write = deferred();
     addScheduleEntry.mockReturnValueOnce(write.promise);
@@ -45,7 +45,7 @@ it('disables actions while saving, then displays the confirmed entry and clears 
 });
 
 it('retains the draft and shows a save error without refetching on failure', async () => {
-    await view.render(<Schedule zoneId={1} name="Living room" onChanged={onChanged} />);
+    await view.render(<Schedule timezone="Europe/London" zoneId={1} name="Living room" onChanged={onChanged} />);
     await fill();
     addScheduleEntry.mockRejectedValueOnce(new ApiError('Connection lost'));
     await submit();
@@ -59,7 +59,7 @@ it('retains the draft and shows a save error without refetching on failure', asy
 });
 
 it('keeps an entry visible until deletion succeeds and reports a rejected delete', async () => {
-    await view.render(<Schedule zoneId={1} name="Living room" onChanged={onChanged} />);
+    await view.render(<Schedule timezone="Europe/London" zoneId={1} name="Living room" onChanged={onChanged} />);
     const write = deferred();
     deleteScheduleEntry.mockReturnValueOnce(write.promise);
     await settle(() => Simulate.click(input('button[aria-label="Delete 06:30 entry"]')));
@@ -76,7 +76,7 @@ it('keeps an entry visible until deletion succeeds and reports a rejected delete
 
 it('offers retry after a failed load and clears the error after recovery', async () => {
     getZoneSchedule.mockRejectedValueOnce(new ApiError('Offline'));
-    await view.render(<Schedule zoneId={1} name="Living room" />);
+    await view.render(<Schedule timezone="Europe/London" zoneId={1} name="Living room" />);
     expect(view.container.textContent).toContain('Offline');
     await settle(() => Simulate.click([...view.container.querySelectorAll('button')]
         .find(button => button.textContent === 'Retry')));
@@ -85,7 +85,7 @@ it('offers retry after a failed load and clears the error after recovery', async
 });
 
 it('rejects a cleared time and an out-of-range temperature before sending a write', async () => {
-    await view.render(<Schedule zoneId={1} name="Living room" />);
+    await view.render(<Schedule timezone="Europe/London" zoneId={1} name="Living room" />);
     await fill();
     await settle(() => Simulate.change(input('#schedule-time-1'), {target: {value: ''}}));
     await submit();
@@ -99,7 +99,7 @@ it('rejects a cleared time and an out-of-range temperature before sending a writ
 });
 
 it('preserves keyboard focus when switching weekdays', async () => {
-    await view.render(<Schedule zoneId={1} name="Living room" />);
+    await view.render(<Schedule timezone="Europe/London" zoneId={1} name="Living room" />);
     const tuesday = view.container.querySelectorAll('[role="tab"]')[1];
     tuesday.focus();
     await settle(() => Simulate.click(tuesday));
@@ -108,7 +108,7 @@ it('preserves keyboard focus when switching weekdays', async () => {
 });
 
 it('keeps the schedule and draft in place while refreshing in the card header', async () => {
-    await view.render(<Schedule zoneId={1} name="Living room" refreshVersion={0} />);
+    await view.render(<Schedule timezone="Europe/London" zoneId={1} name="Living room" refreshVersion={0} />);
     await fill();
     const table = input('table');
     const headerSlot = input('.MuiCardHeader-action');
@@ -116,7 +116,7 @@ it('keeps the schedule and draft in place while refreshing in the card header', 
     expect(input('[role="progressbar"]')).toBeNull();
     const refresh = deferred();
     getZoneSchedule.mockReturnValueOnce(refresh.promise);
-    await view.render(<Schedule zoneId={1} name="Living room" refreshVersion={1} />);
+    await view.render(<Schedule timezone="Europe/London" zoneId={1} name="Living room" refreshVersion={1} />);
     const spinner = input('[role="progressbar"]');
     expect(headerSlot.contains(spinner)).toBe(true);
     expect(spinner.getAttribute('aria-label')).toBe('Refreshing Living room schedule');

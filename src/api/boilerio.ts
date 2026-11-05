@@ -1,5 +1,5 @@
 import { apiClient } from './client';
-import type { ScheduleEntry, ScheduleEntryKey, Summary } from './types';
+import type { ScheduleEntry, ScheduleEntryKey, Summary, SystemConfig } from './types';
 
 export async function getSummary(signal?: AbortSignal): Promise<Summary> {
     const response = await apiClient.get<Summary>('summary', { signal });
@@ -33,4 +33,13 @@ export async function deleteScheduleEntry(
     zoneId: number, entry: ScheduleEntryKey, signal?: AbortSignal,
 ): Promise<void> {
     await apiClient.post('schedule/delete_entry', scheduleForm(zoneId, entry), { signal });
+}
+
+export async function getSystemConfig(signal?: AbortSignal): Promise<SystemConfig> {
+    const response = await apiClient.get<SystemConfig>('system', { signal });
+    const zone = response.data?.timezone;
+    if (typeof zone !== 'string' || !zone) throw new Error('Missing heating timezone');
+    // Check support before displaying or editing any local heating times.
+    new Intl.DateTimeFormat('en', { timeZone: zone }).format(0);
+    return response.data;
 }
