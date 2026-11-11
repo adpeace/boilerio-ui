@@ -7,7 +7,7 @@ import { createTestView, settle } from './testUtils';
 jest.mock('axios', () => ({create: jest.fn(() => ({get: jest.fn()}))}));
 const client = axios.create.mock.results[0].value;
 const now = new Date('2026-07-01T12:00:00Z');
-let view, readings;
+let view, readings, batteryStatus;
 const warnings = () => view.container.querySelectorAll('[role="img"]');
 
 beforeEach(() => {
@@ -16,10 +16,12 @@ beforeEach(() => {
     client.get.mockReset();
     readings = [{metric_type: 'temperature', value: 19.42, when: now.toISOString()},
                 {metric_type: 'humidity', value: 48, when: now.toISOString()}];
+    batteryStatus = 'unknown';
     client.get.mockImplementation(() => Promise.resolve({data: [{
         sensor_id: 1,
         name: 'Living room',
         readings: Object.fromEntries(readings.map(({metric_type, ...reading}) => [metric_type, reading])),
+        state: {battery: batteryStatus},
     }]}));
     view = createTestView();
 });
@@ -140,4 +142,41 @@ it('cleans up the age timer and listeners when unmounted', async () => {
     expect(removeVisibility).toHaveBeenCalledWith('visibilitychange', expect.any(Function));
     removeFocus.mockRestore();
     removeVisibility.mockRestore();
+});
+
+it('shows a low battery icon next to the sensor name with voltage in one tooltip', async () => {
+    readings.push({metric_type: 'battery_voltage', value: 1.2, when: now.toISOString()});
+    batteryStatus = 'low';
+    await view.render(<SensorsCard refresh={0} />);
+    const row = view.container.querySelector('tbody tr');
+    expect(row.cells).toHaveLength(3);
+    expect(row.cells[0].textContent).toBe('Living room');
+    const warning = row.cells[0].querySelector('[role="img"]');
+    expect(warning).not.toBeNull();
+    expect(warning.getAttribute('aria-label')).toContain('Low battery: 1.2 V');
+    expect(warning.tabIndex).toBe(0);
+    expect(warning.hasAttribute('title')).toBe(false);
+    expect(warning.querySelector('title')).toBeNull();
+
+    warning.getBoundingClientRect = () => ({top: 10, left: 10, bottom: 30, right: 30, width: 20, height: 20});
+    await settle(() => warning.dispatchEvent(new MouseEvent('mouseover', {bubbles: true})));
+    await settle(() => jest.advanceTimersByTime(200));
+    const tooltips = document.querySelectorAll('[role="tooltip"]');
+    expect(tooltips).toHaveLength(1);
+    expect(tooltips[0].textContent).toContain('Low battery: 1.2 V');
+    await settle(() => warning.dispatchEvent(new MouseEvent('mouseout', {bubbles: true})));
+    await settle(() => jest.advanceTimersByTime(1));
+    await settle(() => jest.advanceTimersByTime(1000));
+
+    batteryStatus = 'ok';
+    readings[2].value = 2.5;
+    await view.render(<SensorsCard refresh={1} />);
+    expect(view.container.querySelector('tbody tr').cells[0].querySelector('[role="img"]')).toBeNull();
+});
+
+it.each(['ok', 'unknown', undefined])('hides the battery icon for a %s battery status', async status => {
+    readings.push({metric_type: 'battery_voltage', value: 1.2, when: now.toISOString()});
+    batteryStatus = status;
+    await view.render(<SensorsCard refresh={0} />);
+    expect(view.container.querySelector('tbody tr').cells[0].querySelector('[role="img"]')).toBeNull();
 });

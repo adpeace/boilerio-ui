@@ -8,6 +8,10 @@ Schedule cards show progress in a reserved header slot, without inserting status
 
 Temperature and humidity readings older than 30 minutes show a warning triangle.
 Warnings update every minute and when returning to the app.
+Sensors with a low battery show a battery warning icon beside their name.
+Hover over or focus the icon to see the reported voltage and reading age.
+The backend supplies the battery status; missing or stale battery data does
+not show a low-battery icon.
 The sensor card loads all sensors and their latest readings with one
 `GET api/sensor/summary` request per refresh. Deploy a backend supporting this
 endpoint before deploying this client.

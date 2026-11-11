@@ -8,6 +8,7 @@ import { Card, CardHeader,
     Table, TableHead, TableBody, TableRow, TableCell,
     Tooltip, makeStyles } from '@material-ui/core';
 import WarningIcon from '@material-ui/icons/Warning';
+import BatteryAlertIcon from '@material-ui/icons/BatteryAlert';
 import axios from 'axios';
 import { formatDistance } from 'date-fns';
 const axios_inst = axios.create({
@@ -28,12 +29,11 @@ export default function SensorsCard(props) {
         reading: {
             whiteSpace: 'nowrap',
         },
-        staleReading: {
+        warningIcon: {
             display: 'inline-flex',
             color: theme.palette.warning.main,
             marginLeft: theme.spacing(0.5),
             verticalAlign: 'text-bottom',
-            cursor: 'help',
         },
     }))();
 
@@ -76,13 +76,26 @@ export default function SensorsCard(props) {
                 {reading ? Math.round(reading.value * 10) / 10 : '---'}{unit}
                 {stale && (
                     <Tooltip title={<span>{staleLabel}</span>} arrow>
-                        <span className={classes.staleReading} tabIndex={0}
+                        <span className={classes.warningIcon} tabIndex={0}
                             role="img" aria-label={staleLabel}>
                             <WarningIcon fontSize="small" />
                         </span>
                     </Tooltip>
                 )}
             </span>
+        );
+    }
+
+    const renderBatteryWarning = function(sensor) {
+        const reading = sensor.readings.battery_voltage;
+        if (!sensor.state || sensor.state.battery !== 'low' || !reading) return null;
+        const label = `Low battery: ${reading.value} V. Last reading received ${formatDistance(new Date(reading.when), now, {addSuffix: true})}`;
+        return (
+            <Tooltip title={<span>{label}</span>} arrow>
+                <span className={classes.warningIcon} tabIndex={0} role="img" aria-label={label}>
+                    <BatteryAlertIcon fontSize="small" />
+                </span>
+            </Tooltip>
         );
     }
 
@@ -102,7 +115,7 @@ export default function SensorsCard(props) {
                         sensors.map(sensor =>
                             (
                                 <TableRow key={sensor.sensor_id}>
-                                    <TableCell>{sensor.name}</TableCell>
+                                    <TableCell>{sensor.name}{renderBatteryWarning(sensor)}</TableCell>
                                     <TableCell align="right">
                                         {renderReading(sensor, 'temperature', '°C')}
                                     </TableCell>
