@@ -16,13 +16,43 @@ beforeEach(() => {
     client.get.mockReset();
     readings = [{metric_type: 'temperature', value: 19.42, when: now.toISOString()},
                 {metric_type: 'humidity', value: 48, when: now.toISOString()}];
-    client.get.mockImplementation(url => Promise.resolve({data: url === 'api/sensor/'
-        ? [{sensor_id: 1, name: 'Living room'}] : readings}));
+    client.get.mockImplementation(() => Promise.resolve({data: [{
+        sensor_id: 1,
+        name: 'Living room',
+        readings: Object.fromEntries(readings.map(({metric_type, ...reading}) => [metric_type, reading])),
+    }]}));
     view = createTestView();
 });
 afterEach(() => {
     view.unmount();
     jest.useRealTimers();
+});
+
+it('fetches all sensors and readings in one summary request per refresh', async () => {
+    client.get.mockResolvedValue({data: [
+        {sensor_id: 1, name: 'Living room', readings: {
+            temperature: {value: 19.42, when: now.toISOString()},
+            humidity: {value: 48, when: now.toISOString()},
+        }},
+        {sensor_id: 2, name: 'Bedroom', readings: {
+            temperature: {value: 0, when: now.toISOString()},
+        }},
+        {sensor_id: 3, name: 'Kitchen', readings: {}},
+    ]});
+    await view.render(<SensorsCard refresh={0} />);
+    expect(client.get).toHaveBeenCalledTimes(1);
+    expect(client.get).toHaveBeenLastCalledWith('api/sensor/summary');
+    const rows = view.container.querySelectorAll('tbody tr');
+    expect(rows).toHaveLength(3);
+    expect(rows[0].cells[1].textContent).toBe('19.4°C');
+    expect(rows[1].cells[0].textContent).toBe('Bedroom');
+    expect(rows[1].cells[1].textContent).toBe('0°C');
+    expect(rows[1].cells[2].textContent).toBe('---%');
+    expect(rows[2].cells[1].textContent).toBe('---°C');
+
+    await view.render(<SensorsCard refresh={1} />);
+    expect(client.get).toHaveBeenCalledTimes(2);
+    expect(client.get).toHaveBeenLastCalledWith('api/sensor/summary');
 });
 
 it.each([

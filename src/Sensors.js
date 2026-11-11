@@ -35,7 +35,6 @@ export default function SensorsCard(props) {
     }))();
 
     const [sensors, setSensors] = useState([]);
-    const [sensorReadings, setSensorReadings] = useState([]);
     const [now, setNow] = useState(Date.now);
 
     useEffect(() => {
@@ -53,15 +52,8 @@ export default function SensorsCard(props) {
     useEffect(() => {
         const fetchData = async () => {
             try {
-                /* get sensors, then for each get the last readings */
-                const result = await axios_inst.get('api/sensor/');
+                const result = await axios_inst.get('api/sensor/summary');
                 setSensors(result.data);
-
-                const readings = await Promise.all(result.data.map(async sensor => {
-                        const lastResults = await axios_inst.get('api/sensor/' + sensor.sensor_id + '/readings');
-                        return lastResults.data.map(x => ({"sensor_id": sensor.sensor_id, ...x}));
-                }));
-                setSensorReadings([].concat.apply([], readings));
             } catch (error) {
                 console.log(error);
             }
@@ -70,12 +62,8 @@ export default function SensorsCard(props) {
         fetchData();
     }, [props.refresh])
 
-    const renderReading = function(sensor_id, metric_type, unit) {
-        const match = sensorReadings.filter(reading => {
-                return (reading.sensor_id === sensor_id) &&
-                       (reading.metric_type === metric_type);
-            });
-        const reading = match.length === 1 ? match[0] : null;
+    const renderReading = function(sensor, metric_type, unit) {
+        const reading = sensor.readings[metric_type];
         const stale = reading && now - new Date(reading.when).getTime() > 30 * 60 * 1000;
         return (
             <span className={classes.reading}>
@@ -108,10 +96,10 @@ export default function SensorsCard(props) {
                                 <TableRow key={sensor.sensor_id}>
                                     <TableCell>{sensor.name}</TableCell>
                                     <TableCell align="right">
-                                        {renderReading(sensor.sensor_id, 'temperature', '°C')}
+                                        {renderReading(sensor, 'temperature', '°C')}
                                     </TableCell>
                                     <TableCell align="right">
-                                        {renderReading(sensor.sensor_id, 'humidity', '%')}
+                                        {renderReading(sensor, 'humidity', '%')}
                                     </TableCell>
                                 </TableRow>
                             )

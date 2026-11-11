@@ -8,6 +8,9 @@ Schedule cards show progress in a reserved header slot, without inserting status
 
 Temperature and humidity readings older than 30 minutes show a warning triangle.
 Warnings update every minute and when returning to the app.
+The sensor card loads all sensors and their latest readings with one
+`GET api/sensor/summary` request per refresh. Deploy a backend supporting this
+endpoint before deploying this client.
 
 ## Heating timezone
 
