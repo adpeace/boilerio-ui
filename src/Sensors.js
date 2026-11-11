@@ -9,6 +9,7 @@ import { Card, CardHeader,
     Tooltip, makeStyles } from '@material-ui/core';
 import WarningIcon from '@material-ui/icons/Warning';
 import axios from 'axios';
+import { formatDistance } from 'date-fns';
 const axios_inst = axios.create({
         headers: {"X-Requested-With": "axios"}
     });
@@ -28,9 +29,11 @@ export default function SensorsCard(props) {
             whiteSpace: 'nowrap',
         },
         staleReading: {
+            display: 'inline-flex',
             color: theme.palette.warning.main,
             marginLeft: theme.spacing(0.5),
             verticalAlign: 'text-bottom',
+            cursor: 'help',
         },
     }))();
 
@@ -65,13 +68,18 @@ export default function SensorsCard(props) {
     const renderReading = function(sensor, metric_type, unit) {
         const reading = sensor.readings[metric_type];
         const stale = reading && now - new Date(reading.when).getTime() > 30 * 60 * 1000;
+        const staleLabel = stale
+            ? `Last reading received ${formatDistance(new Date(reading.when), now, {addSuffix: true})}`
+            : '';
         return (
             <span className={classes.reading}>
                 {reading ? Math.round(reading.value * 10) / 10 : '---'}{unit}
                 {stale && (
-                    <Tooltip title="Reading is more than 30 minutes old">
-                        <WarningIcon fontSize="small" className={classes.staleReading}
-                            titleAccess="Reading more than 30 minutes old" />
+                    <Tooltip title={<span>{staleLabel}</span>} arrow>
+                        <span className={classes.staleReading} tabIndex={0}
+                            role="img" aria-label={staleLabel}>
+                            <WarningIcon fontSize="small" />
+                        </span>
                     </Tooltip>
                 )}
             </span>

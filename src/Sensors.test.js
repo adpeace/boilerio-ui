@@ -8,7 +8,7 @@ jest.mock('axios', () => ({create: jest.fn(() => ({get: jest.fn()}))}));
 const client = axios.create.mock.results[0].value;
 const now = new Date('2026-07-01T12:00:00Z');
 let view, readings;
-const warnings = () => view.container.querySelectorAll('svg[role="img"]');
+const warnings = () => view.container.querySelectorAll('[role="img"]');
 
 beforeEach(() => {
     jest.useFakeTimers('modern');
@@ -64,7 +64,7 @@ it.each([
     await view.render(<SensorsCard refresh={0} />);
     const row = view.container.querySelector('tbody tr');
     expect(row.cells[1].textContent).toContain('19.4°C');
-    expect(row.cells[1].querySelector('svg[role="img"]') !== null).toBe(stale);
+    expect(row.cells[1].querySelector('[role="img"]') !== null).toBe(stale);
     expect(row.cells[2].querySelector('svg')).toBeNull();
 });
 
@@ -73,8 +73,23 @@ it('checks humidity independently of temperature', async () => {
     await view.render(<SensorsCard refresh={0} />);
     const row = view.container.querySelector('tbody tr');
     expect(row.cells[1].querySelector('svg')).toBeNull();
-    expect(row.cells[2].querySelector('svg[role="img"]')).not.toBeNull();
-    expect(warnings()[0].textContent).toContain('Reading more than 30 minutes old');
+    expect(row.cells[2].querySelector('[role="img"]')).not.toBeNull();
+    const warning = warnings()[0];
+    expect(warning.getAttribute('aria-label')).toBe('Last reading received 31 minutes ago');
+    expect(warning.tabIndex).toBe(0);
+    expect(warning.hasAttribute('title')).toBe(false);
+    expect(warning.querySelector('title')).toBeNull();
+    warning.getBoundingClientRect = () => ({top: 10, left: 10, bottom: 30, right: 30, width: 20, height: 20});
+    await settle(() => warning.dispatchEvent(new MouseEvent('mouseover', {bubbles: true})));
+    await settle(() => jest.advanceTimersByTime(200));
+    const tooltips = document.querySelectorAll('[role="tooltip"]');
+    expect(tooltips).toHaveLength(1);
+    expect(tooltips[0].textContent).toBe('Last reading received 31 minutes ago');
+    expect(warning.hasAttribute('title')).toBe(false);
+    await settle(() => warning.dispatchEvent(new MouseEvent('mouseout', {bubbles: true})));
+    await settle(() => jest.advanceTimersByTime(1));
+    await settle(() => jest.advanceTimersByTime(1000));
+    expect(document.querySelector('[role="tooltip"]')).toBeNull();
 });
 
 it('marks a reading stale as time passes while the page stays open', async () => {
@@ -83,6 +98,9 @@ it('marks a reading stale as time passes while the page stays open', async () =>
     expect(warnings()).toHaveLength(0);
     act(() => jest.advanceTimersByTime(60000));
     expect(warnings()).toHaveLength(1);
+    expect(warnings()[0].getAttribute('aria-label')).toBe('Last reading received 31 minutes ago');
+    act(() => jest.advanceTimersByTime(60000));
+    expect(warnings()[0].getAttribute('aria-label')).toBe('Last reading received 32 minutes ago');
 });
 
 it.each(['focus', 'visibilitychange'])('rechecks age on %s after time spent away', async event => {
