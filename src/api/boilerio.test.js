@@ -5,7 +5,7 @@ let originalAdapter;
 let adapter;
 beforeEach(() => {
     originalAdapter = apiClient.defaults.adapter;
-    adapter = jest.fn(config => Promise.resolve({
+    adapter = vi.fn(config => Promise.resolve({
         config, data: [], status: 200, statusText: 'OK', headers: {},
     }));
     apiClient.defaults.adapter = adapter;

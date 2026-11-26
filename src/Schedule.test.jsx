@@ -5,7 +5,7 @@ import { getZoneSchedule, addScheduleEntry, deleteScheduleEntry } from './api/bo
 import { ApiError } from './api/client';
 import { createTestView, deferred, settle } from './testUtils';
 
-jest.mock('./api/boilerio');
+vi.mock('./api/boilerio');
 const entry = {day: 0, time: '06:30', temp: 21};
 let view, onChanged;
 const input = selector => view.container.querySelector(selector);
@@ -17,9 +17,9 @@ const fill = async () => {
     });
 };
 beforeEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     view = createTestView();
-    onChanged = jest.fn();
+    onChanged = vi.fn();
     getZoneSchedule.mockResolvedValue([entry]);
     addScheduleEntry.mockResolvedValue(undefined);
     deleteScheduleEntry.mockResolvedValue(undefined);

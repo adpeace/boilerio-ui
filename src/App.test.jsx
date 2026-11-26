@@ -4,13 +4,13 @@ import App from './App';
 import { Overview } from './Overview';
 import { createTestView, settle } from './testUtils';
 
-jest.mock('axios', () => ({
-    create: () => ({get: async () => ({data: {picture: null}})}),
+vi.mock('axios', () => ({
+    default: {create: () => ({get: async () => ({data: {picture: null}})})},
 }));
-jest.mock('./Overview', () => ({Overview: jest.fn(() => null)}));
+vi.mock('./Overview', () => ({Overview: vi.fn(() => null)}));
 let view;
 beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     Overview.mockImplementation(() => null);
     window.history.replaceState({}, '', '/#/');
     view = createTestView();

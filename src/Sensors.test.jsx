@@ -4,15 +4,17 @@ import axios from 'axios';
 import SensorsCard from './Sensors';
 import { createTestView, settle } from './testUtils';
 
-jest.mock('axios', () => ({create: jest.fn(() => ({get: jest.fn()}))}));
+vi.mock('axios', () => ({default: {create: vi.fn(() => ({get: vi.fn()}))}}));
 const client = axios.create.mock.results[0].value;
 const now = new Date('2026-07-01T12:00:00Z');
 let view, readings, batteryStatus;
 const warnings = () => view.container.querySelectorAll('[role="img"]');
 
 beforeEach(() => {
-    jest.useFakeTimers('modern');
-    jest.setSystemTime(now);
+    // Leave setImmediate real: jsdom uses it internally.
+    vi.useFakeTimers({toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval',
+        'requestAnimationFrame', 'cancelAnimationFrame']});
+    vi.setSystemTime(now);
     client.get.mockReset();
     readings = [{metric_type: 'temperature', value: 19.42, when: now.toISOString()},
                 {metric_type: 'humidity', value: 48, when: now.toISOString()}];
@@ -27,7 +29,7 @@ beforeEach(() => {
 });
 afterEach(() => {
     view.unmount();
-    jest.useRealTimers();
+    vi.useRealTimers();
 });
 
 it('fetches all sensors and readings in one summary request per refresh', async () => {
@@ -83,14 +85,14 @@ it('checks humidity independently of temperature', async () => {
     expect(warning.querySelector('title')).toBeNull();
     warning.getBoundingClientRect = () => ({top: 10, left: 10, bottom: 30, right: 30, width: 20, height: 20});
     await settle(() => warning.dispatchEvent(new MouseEvent('mouseover', {bubbles: true})));
-    await settle(() => jest.advanceTimersByTime(200));
+    await settle(() => vi.advanceTimersByTime(200));
     const tooltips = document.querySelectorAll('[role="tooltip"]');
     expect(tooltips).toHaveLength(1);
     expect(tooltips[0].textContent).toBe('Last reading received 31 minutes ago');
     expect(warning.hasAttribute('title')).toBe(false);
     await settle(() => warning.dispatchEvent(new MouseEvent('mouseout', {bubbles: true})));
-    await settle(() => jest.advanceTimersByTime(1));
-    await settle(() => jest.advanceTimersByTime(1000));
+    await settle(() => vi.advanceTimersByTime(1));
+    await settle(() => vi.advanceTimersByTime(1000));
     expect(document.querySelector('[role="tooltip"]')).toBeNull();
 });
 
@@ -98,16 +100,16 @@ it('marks a reading stale as time passes while the page stays open', async () =>
     readings[0].when = '2026-07-01T11:30:30Z';
     await view.render(<SensorsCard refresh={0} />);
     expect(warnings()).toHaveLength(0);
-    act(() => jest.advanceTimersByTime(60000));
+    act(() => vi.advanceTimersByTime(60000));
     expect(warnings()).toHaveLength(1);
     expect(warnings()[0].getAttribute('aria-label')).toBe('Last reading received 31 minutes ago');
-    act(() => jest.advanceTimersByTime(60000));
+    act(() => vi.advanceTimersByTime(60000));
     expect(warnings()[0].getAttribute('aria-label')).toBe('Last reading received 32 minutes ago');
 });
 
 it.each(['focus', 'visibilitychange'])('rechecks age on %s after time spent away', async event => {
     await view.render(<SensorsCard refresh={0} />);
-    jest.setSystemTime(new Date('2026-07-01T12:31:00Z'));
+    vi.setSystemTime(new Date('2026-07-01T12:31:00Z'));
     const target = event === 'focus' ? window : document;
     await settle(() => target.dispatchEvent(new Event(event)));
     expect(warnings()).toHaveLength(2);
@@ -133,11 +135,11 @@ it('preserves placeholders for sensors without readings', async () => {
 });
 
 it('cleans up the age timer and listeners when unmounted', async () => {
-    const removeFocus = jest.spyOn(window, 'removeEventListener');
-    const removeVisibility = jest.spyOn(document, 'removeEventListener');
+    const removeFocus = vi.spyOn(window, 'removeEventListener');
+    const removeVisibility = vi.spyOn(document, 'removeEventListener');
     await view.render(<SensorsCard refresh={0} />);
     await view.render(null);
-    expect(jest.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
     expect(removeFocus).toHaveBeenCalledWith('focus', expect.any(Function));
     expect(removeVisibility).toHaveBeenCalledWith('visibilitychange', expect.any(Function));
     removeFocus.mockRestore();
@@ -160,13 +162,13 @@ it('shows a low battery icon next to the sensor name with voltage in one tooltip
 
     warning.getBoundingClientRect = () => ({top: 10, left: 10, bottom: 30, right: 30, width: 20, height: 20});
     await settle(() => warning.dispatchEvent(new MouseEvent('mouseover', {bubbles: true})));
-    await settle(() => jest.advanceTimersByTime(200));
+    await settle(() => vi.advanceTimersByTime(200));
     const tooltips = document.querySelectorAll('[role="tooltip"]');
     expect(tooltips).toHaveLength(1);
     expect(tooltips[0].textContent).toContain('Low battery: 1.2 V');
     await settle(() => warning.dispatchEvent(new MouseEvent('mouseout', {bubbles: true})));
-    await settle(() => jest.advanceTimersByTime(1));
-    await settle(() => jest.advanceTimersByTime(1000));
+    await settle(() => vi.advanceTimersByTime(1));
+    await settle(() => vi.advanceTimersByTime(1000));
 
     batteryStatus = 'ok';
     readings[2].value = 2.5;

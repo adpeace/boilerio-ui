@@ -4,7 +4,7 @@ import { getZoneSchedule, addScheduleEntry, deleteScheduleEntry } from '../api/b
 import { ApiError } from '../api/client';
 import { createTestView, deferred, settle } from '../testUtils';
 
-jest.mock('../api/boilerio');
+vi.mock('../api/boilerio');
 const entry = {day: 0, time: '06:30', temp: 21};
 let view, current;
 function Harness({ zoneId = 1, onChanged, refreshVersion = 0 }) {
@@ -12,7 +12,7 @@ function Harness({ zoneId = 1, onChanged, refreshVersion = 0 }) {
     return null;
 }
 beforeEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     view = createTestView();
     getZoneSchedule.mockResolvedValue([entry]);
     addScheduleEntry.mockResolvedValue(undefined);
@@ -56,7 +56,7 @@ it('does not display responses for a previous zone', async () => {
 
 it.each([['add', addScheduleEntry], ['delete', deleteScheduleEntry]])(
     'waits for a successful %s before refetching and notifying the dashboard', async (kind, apiOperation) => {
-        const onChanged = jest.fn();
+        const onChanged = vi.fn();
         await view.render(<Harness onChanged={onChanged} />);
         const write = deferred();
         apiOperation.mockReturnValueOnce(write.promise);
@@ -88,7 +88,7 @@ it('prevents duplicate submissions even before a rerender', async () => {
 });
 
 it('preserves a committed save when its subsequent refresh fails', async () => {
-    const onChanged = jest.fn();
+    const onChanged = vi.fn();
     await view.render(<Harness onChanged={onChanged} />);
     getZoneSchedule.mockRejectedValueOnce(new ApiError('Offline'));
     let result;
@@ -103,7 +103,7 @@ it('preserves a committed save when its subsequent refresh fails', async () => {
 });
 
 it('aborts a pending save on zone change without affecting the new zone', async () => {
-    const onChanged = jest.fn(), write = deferred();
+    const onChanged = vi.fn(), write = deferred();
     await view.render(<Harness onChanged={onChanged} />);
     addScheduleEntry.mockReturnValueOnce(write.promise);
     let result;

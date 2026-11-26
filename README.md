@@ -1,8 +1,29 @@
 ## Local development and deployment
 
-The production build uses relative asset paths (`homepage: "."`) and relative `api/` requests. Serve the contents of `build/` at your chosen directory, with its `api/` routes forwarded to the backend. The server should redirect the app directory URL to its trailing-slash form so relative URLs resolve correctly.
+The app is built with [Vite](https://vite.dev/) and tested with
+[Vitest](https://vitest.dev/). It needs Node.js 22.12 or newer (or 24, or 26
+and later).
 
-For `npm start`, set `BOILERIO_DEV_API_URL` in `.env.development.local` to the full backend API base URL. This local file is already ignored by Git. `src/setupProxy.js` reads the variable in the development server; it is not bundled or needed in production. Keep this variable unprefixed by `REACT_APP_` so it is not injected into browser code. Restart `npm start` after changing it.
+```sh
+npm ci
+```
+
+**Configuration.** Set `VITE_GOOGLE_CLIENT_ID` in `.env.local` to your Google
+OAuth client ID; it must match the backend's `GOOGLE_CLIENT_ID`. It is built
+into the app, and both `npm start` and `npm run build` fail without it. See
+`.env.example`.
+
+**Development server.** Set `BOILERIO_DEV_API_URL` in
+`.env.development.local` to the full backend API base URL, then run
+`npm start` and open <http://localhost:3000>. `vite.config.mjs` forwards `api/`
+requests there. Keep this variable unprefixed by `VITE_` so it is not injected
+into browser code. Restart `npm start` after changing it.
+
+**Deployment.** `npm run build` writes the app to `build/`, with relative asset
+paths and relative `api/` requests. Serve the contents of `build/` at your
+chosen directory, with its `api/` routes forwarded to the backend. The server
+should redirect the app directory URL to its trailing-slash form so relative
+URLs resolve correctly.
 
 Schedule cards show progress in a reserved header slot, without inserting status text above the table. Background refresh spinners appear after 200ms, so quick focus refreshes stay visually quiet. Initial loading and saving indicators appear immediately.
 
@@ -36,51 +57,5 @@ The app remains on React 17. Schedule editing is incrementally typed with TypeSc
 - `src/Schedule.tsx` owns the selected weekday and draft inputs. Mutation results distinguish successful writes from failures, so a failed refresh after saving does not invite a duplicate save.
 - `Overview` loads schedules when their tab mounts. The hook's state is local; returning to the tab fetches again. Schedule saves refresh the summary separately from toolbar/focus refreshes.
 
-Run `npm run typecheck`, `CI=true npm test -- --watchAll=false --runInBand`, and `CI=true npm run build` for validation. Tests use controlled API responses and never require a live heating backend. They cover the API payload contract, save/delete failures and timing, stale responses, zone changes, refreshes, and keyboard focus.
+Run `npm run typecheck`, `npm test -- --run`, and `npm run build` for validation. (`npm test` on its own watches for changes.) Tests use controlled API responses and never require a live heating backend. They cover the API payload contract, save/delete failures and timing, stale responses, zone changes, refreshes, and keyboard focus.
 
----
-
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
-
-## Available Scripts
-
-In the project directory, you can run:
-
-### `npm start`
-
-Runs the app in the development mode.<br>
-Open [http://localhost:3000](http://localhost:3000) to view it in the browser.
-
-The page will reload if you make edits.<br>
-You will also see any lint errors in the console.
-
-### `npm test`
-
-Launches the test runner in the interactive watch mode.<br>
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
-
-### `npm run build`
-
-Builds the app for production to the `build` folder.<br>
-It correctly bundles React in production mode and optimizes the build for the best performance.
-
-The build is minified and the filenames include the hashes.<br>
-Your app is ready to be deployed!
-
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
-
-### `npm run eject`
-
-**Note: this is a one-way operation. Once you `eject`, you can’t go back!**
-
-If you aren’t satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (Webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you’re on your own.
-
-You don’t have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn’t feel obligated to use this feature. However we understand that this tool wouldn’t be useful if you couldn’t customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).

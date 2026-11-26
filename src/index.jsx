@@ -5,7 +5,7 @@ import App from './App';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 
 ReactDOM.render(
-    <GoogleOAuthProvider clientId='752350466610-gce0q11es3ap63hg0vn42p84p184pf0g.apps.googleusercontent.com'>
+    <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID}>
         <App />
     </GoogleOAuthProvider>,
     document.getElementById('root'));

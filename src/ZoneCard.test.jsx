@@ -4,7 +4,7 @@ import { act, Simulate } from 'react-dom/test-utils';
 import ZoneCard from './ZoneCard';
 import { createTestView, deferred, settle } from './testUtils';
 
-jest.mock('axios', () => ({create: jest.fn(() => ({post: jest.fn(), delete: jest.fn()}))}));
+vi.mock('axios', () => ({default: {create: vi.fn(() => ({post: vi.fn(), delete: vi.fn()}))}}));
 const client = axios.create.mock.results[0].value;
 const props = {
     timezone: 'Europe/London', zoneId: 7, name: 'Living room', temp: 18.6, target: 19,
@@ -23,12 +23,12 @@ const chooseUnit = value => settle(() => Simulate.change(input('#override-unit-7
 beforeEach(() => {
     client.post.mockReset().mockResolvedValue({});
     client.delete.mockReset().mockResolvedValue({});
-    reload = jest.fn();
+    reload = vi.fn();
     view = createTestView();
 });
 afterEach(() => {
     view.unmount();
-    jest.useRealTimers();
+    vi.useRealTimers();
 });
 
 async function openForm() {
@@ -114,8 +114,10 @@ it('retains the draft and selected unit on failure and allows retry', async () =
 });
 
 it('updates the active expiry at midnight and after returning to the app', async () => {
-    jest.useFakeTimers('modern');
-    jest.setSystemTime(new Date('2026-10-24T22:59:59Z'));
+    // Leave setImmediate real: jsdom uses it internally.
+    vi.useFakeTimers({toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval',
+        'requestAnimationFrame', 'cancelAnimationFrame']});
+    vi.setSystemTime(new Date('2026-10-24T22:59:59Z'));
     await view.render(<ZoneCard {...props} reload={reload}
         targetOverride={{temp: 19, until: '2026-10-25T18:20:00+00:00'}} />);
     const end = new Date('2026-10-25T18:20:00+00:00');
@@ -123,13 +125,13 @@ it('updates the active expiry at midnight and after returning to the app', async
     const time = end.toLocaleTimeString([], {timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit'});
     expect(input('time').textContent).toBe(`${date}, ${time}`);
     expect(input('time').getAttribute('datetime')).toBe('2026-10-25T18:20:00+00:00');
-    act(() => { jest.advanceTimersByTime(1020); });
+    act(() => { vi.advanceTimersByTime(1020); });
     expect(input('time').textContent).toBe(time);
     // A suspended tab can miss the timer; focus must also recheck the local day.
-    jest.setSystemTime(new Date('2026-10-24T22:59:00Z'));
+    vi.setSystemTime(new Date('2026-10-24T22:59:00Z'));
     await settle(() => window.dispatchEvent(new Event('focus')));
     expect(input('time').textContent).toBe(`${date}, ${time}`);
-    jest.setSystemTime(new Date('2026-10-24T23:01:00Z'));
+    vi.setSystemTime(new Date('2026-10-24T23:01:00Z'));
     await settle(() => document.dispatchEvent(new Event('visibilitychange')));
     expect(input('time').textContent).toBe(time);
 });

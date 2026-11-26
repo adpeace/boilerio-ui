@@ -4,16 +4,16 @@ import { Overview } from './Overview';
 import { getSummary, getZoneSchedule, addScheduleEntry, getSystemConfig } from './api/boilerio';
 import { createTestView, settle, deferred } from './testUtils';
 
-jest.mock('./api/boilerio');
-jest.mock('./ZoneCard', () => () => null);
-jest.mock('./Sensors', () => () => null);
+vi.mock('./api/boilerio');
+vi.mock('./ZoneCard', () => ({default: () => null}));
+vi.mock('./Sensors', () => ({default: () => null}));
 const zone = {
     zone_id: 1, name: 'Living room', target: 21, target_override: null,
     reported_state: {current_temp: 20, time_to_target: null, state: 'On'},
 };
 let view;
 beforeEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     view = createTestView();
     getSystemConfig.mockResolvedValue({timezone: 'Europe/London'});
     getSummary.mockResolvedValue({zones: [zone]});

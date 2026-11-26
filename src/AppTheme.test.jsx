@@ -5,7 +5,7 @@ import AppTheme from './AppTheme';
 import ZoneCard from './ZoneCard';
 import { createTestView, settle } from './testUtils';
 
-jest.mock('axios', () => ({create: () => ({post: jest.fn(), delete: jest.fn()})}));
+vi.mock('axios', () => ({default: {create: () => ({post: vi.fn(), delete: vi.fn()})}}));
 
 const originalMatchMedia = window.matchMedia;
 const props = {
@@ -32,7 +32,7 @@ beforeEach(() => {
         addListener: listener => listeners.add(listener),
         removeListener: listener => listeners.delete(listener),
     };
-    window.matchMedia = jest.fn(() => media);
+    window.matchMedia = vi.fn(() => media);
     view = createTestView();
 });
 afterEach(() => {
